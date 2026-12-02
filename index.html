@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt &amp; Skill Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0b10;--panel:rgba(255,255,255,.04);--border:rgba(255,255,255,.09);
+  --ink:#eceef5;--mute:#8d93a8;--a:#7c5cff;--b:#22d3ee;
+  --grad:linear-gradient(135deg,var(--a),var(--b));
+  --r:18px;
+}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;
+  background-image:radial-gradient(600px 400px at 15% -5%,rgba(124,92,255,.28),transparent 70%),
+                   radial-gradient(500px 380px at 90% 5%,rgba(34,211,238,.18),transparent 70%)}
+.wrap{max-width:780px;margin:0 auto;padding:56px 20px 80px}
+.badge{display:inline-block;font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  padding:6px 12px;border-radius:99px;border:1px solid var(--border);background:var(--panel);color:var(--mute)}
+h1{font-size:clamp(2rem,6vw,3.2rem);line-height:1.1;letter-spacing:-.03em;margin:18px 0 12px;font-weight:700}
+h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--mute);max-width:560px;margin-bottom:34px}
+.seg{display:inline-flex;padding:4px;border-radius:14px;background:var(--panel);border:1px solid var(--border);margin-bottom:16px}
+.seg button{border:0;background:transparent;color:var(--mute);padding:10px 18px;border-radius:10px;font:600 .9rem Inter,sans-serif;cursor:pointer;transition:.2s}
+.seg button[aria-selected="true"]{background:var(--grad);color:#0a0b10}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:20px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+label{display:block;font-weight:600;font-size:.9rem;margin-bottom:10px}
+textarea{width:100%;min-height:130px;resize:vertical;padding:14px;border-radius:12px;border:1px solid var(--border);
+  background:rgba(0,0,0,.35);color:var(--ink);font:inherit;outline:none;transition:.2s}
+textarea:focus{border-color:var(--a);box-shadow:0 0 0 3px rgba(124,92,255,.25)}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+.count{color:var(--mute);font-size:.8rem}
+.btn{border:1px solid var(--border);background:var(--panel);color:var(--ink);padding:11px 18px;border-radius:12px;font:600 .9rem Inter,sans-serif;cursor:pointer;transition:.2s}
+.btn:hover{border-color:rgba(255,255,255,.25)}
+.btn.go{background:var(--grad);color:#0a0b10;border:0;box-shadow:0 8px 28px rgba(124,92,255,.35)}
+.btn.go:hover{transform:translateY(-1px)}
+.btn:disabled{opacity:.5;cursor:default;transform:none}
+#out{display:none;margin-top:20px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+pre{white-space:pre-wrap;word-wrap:break-word;font:.86rem/1.65 "JetBrains Mono",ui-monospace,monospace;background:rgba(0,0,0,.4);
+  border:1px solid var(--border);border-radius:12px;padding:16px;max-width:100%;overflow-x:auto}
+#msg{margin-top:12px;min-height:1.2em;font-size:.85rem;color:var(--mute)}
+#msg.err{color:#ff7a8a}
+footer{margin-top:44px;color:var(--mute);font-size:.8rem;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge">AI toolkit</span>
+  <h1>Turn ideas into <span>perfect prompts</span> and Claude skills</h1>
+  <p class="lead">Describe what you want. Get a sharp, ready-to-paste prompt, or a complete SKILL.md you can download.</p>
+
+  <div class="seg" role="tablist">
+    <button id="t-prompt" role="tab" aria-selected="true">Prompt generator</button>
+    <button id="t-skill" role="tab" aria-selected="false">Skill generator</button>
+  </div>
+
+  <div class="card">
+    <label id="lbl" for="in">What do you want to do with AI?</label>
+    <textarea id="in" maxlength="1200" placeholder="e.g. Write product descriptions for my phone accessories shop in a friendly tone"></textarea>
+    <div class="meta">
+      <span class="count"><span id="n">0</span>/1200</span>
+      <button class="btn go" id="go">Generate</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+
+  <div class="card" id="out">
+    <pre id="res"></pre>
+    <div class="bar">
+      <button class="btn" id="copy">Copy</button>
+      <button class="btn" id="dl">Download .md</button>
+      <button class="btn" id="clr">Clear</button>
+    </div>
+  </div>
+
+  <footer>Built by Zuben</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let mode = "prompt", last = "";
+
+function setMode(m){
+  mode = m;
+  $("t-prompt").setAttribute("aria-selected", m === "prompt");
+  $("t-skill").setAttribute("aria-selected", m === "skill");
+  $("lbl").textContent = m === "prompt" ? "What do you want to do with AI?" : "What skill should Claude have?";
+  $("in").placeholder = m === "prompt"
+    ? "e.g. Write product descriptions for my phone accessories shop in a friendly tone"
+    : "e.g. Review a CV and give feedback on structure, wording and impact";
+  $("dl").textContent = m === "skill" ? "Download SKILL.md" : "Download .md";
+}
+$("t-prompt").onclick = () => setMode("prompt");
+$("t-skill").onclick = () => setMode("skill");
+$("in").oninput = e => $("n").textContent = e.target.value.length;
+
+function msg(t, bad){ const m = $("msg"); m.textContent = t; m.className = bad ? "err" : ""; }
+
+$("go").onclick = async () => {
+  const goal = $("in").value.trim();
+  if (!goal) return msg("Type what you want first.", true);
+  $("go").disabled = true; msg("Generating…");
+  try {
+    const r = await fetch("/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode, goal })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Something went wrong.");
+    last = d.text.replace(/^```[a-z]*\n?|```$/g, "").trim();
+    $("res").textContent = last;
+    $("out").style.display = "block";
+    msg("");
+  } catch (e) { msg(e.message, true); }
+  finally { $("go").disabled = false; }
+};
+
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(last); msg("Copied."); }
+  catch { msg("Couldn’t copy. Select the text manually.", true); }
+};
+
+function slug(){
+  const m = last.match(/^name:\s*(.+)$/m);
+  return m ? m[1].trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-") : "skill";
+}
+$("dl").onclick = () => {
+  const name = mode === "skill" ? slug() + "-SKILL.md" : "prompt.md";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([last], { type: "text/markdown" }));
+  a.download = name; a.click(); URL.revokeObjectURL(a.href);
+};
+$("clr").onclick = () => { last = ""; $("res").textContent = ""; $("out").style.display = "none"; msg(""); };
+</script>
+</body>
+</html>
